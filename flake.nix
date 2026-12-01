@@ -48,6 +48,10 @@
             "2025" = pkgs.mkShellNoCC {
               inputsFrom = [ config.packages."2025" ];
             };
+
+            "2026" = pkgs.mkShellNoCC {
+              inputsFrom = [ config.packages."2026" ];
+            };
           };
 
           packages = {
@@ -82,6 +86,12 @@
               name = "aoc2025";
               src = ./2025;
               nativeBuildInputs = [ mv.versions.zig."0.15.2".hook ];
+            };
+
+            "2026" = pkgs.stdenvNoCC.mkDerivation {
+              name = "aoc2026";
+              src = ./2026;
+              nativeBuildInputs = [ mv.versions.zig."0.17.1".hook ];
             };
           };
         };

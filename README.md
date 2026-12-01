@@ -12,4 +12,5 @@ nix run github:drawbu/advent-of-code#2022
 nix run github:drawbu/advent-of-code#2023
 nix run github:drawbu/advent-of-code#2024
 nix run github:drawbu/advent-of-code#2025
+nix run github:drawbu/advent-of-code#2026
 ```
