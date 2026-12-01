@@ -1,87 +1,89 @@
 {
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    utils.url = "github:numtide/flake-utils";
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    multiverse.url = "github:fzakaria/nixpkgs-multiverse";
   };
 
   outputs =
-    { ... }@inputs:
-    inputs.utils.lib.eachDefaultSystem (
-      system:
-      let
-        pkgs = import inputs.nixpkgs { inherit system; };
-        inherit (pkgs) lib;
-      in
-      rec {
-        formatter = pkgs.nixfmt-rfc-style;
+    inputs:
+    inputs.flake-parts.lib.mkFlake { inherit inputs; } {
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+        "aarch64-darwin"
+      ];
 
-        devShells = {
-          "2022" = pkgs.mkShell {
-            inputsFrom = [ packages."2022" ];
+      perSystem =
+        { config, system, ... }:
+        let
+          mv = inputs.multiverse.multiverse.${system};
+          pkgs = mv.tip;
+
+          pkgs2023 = mv.at "25.05"; # last with gcc12Stdenv
+        in
+        {
+          formatter = pkgs.nixfmt;
+
+          devShells = {
+            "2022" = pkgs.mkShell {
+              inputsFrom = [ config.packages."2022" ];
+            };
+
+            "2023" = pkgs2023.mkShell.override { stdenv = pkgs2023.gcc12Stdenv; } {
+              inputsFrom = [ config.packages."2023" ];
+              packages =
+                with pkgs2023;
+                lib.optionals stdenv.isLinux [
+                  gdb
+                  ltrace
+                  valgrind
+                ];
+            };
+
+            "2024" = pkgs.mkShellNoCC {
+              inputsFrom = [ config.packages."2024" ];
+              shellHook = "unset ZIG_GLOBAL_CACHE_DIR"; # set by zig.hook to a sandbox dir
+            };
+
+            "2025" = pkgs.mkShellNoCC {
+              inputsFrom = [ config.packages."2025" ];
+            };
           };
 
-          "2023" = pkgs.mkShell {
-            inputsFrom = [ packages."2023" ];
-            packages =
-              with pkgs;
-              lib.optionals stdenv.isLinux [
-                gdb
-                ltrace
-                valgrind
+          packages = {
+            "2022" = pkgs.buildGoModule {
+              name = "aoc2022";
+              version = "1.0.0";
+              src = ./2022;
+              vendorHash = null;
+            };
+
+            "2023" = pkgs2023.gcc12Stdenv.mkDerivation {
+              name = "aoc2023";
+              src = ./2023;
+
+              buildInputs = with pkgs2023; [ criterion ];
+
+              hardeningDisable = [
+                "format"
+                "fortify"
               ];
-          };
+              env.PREFIX = "${placeholder "out"}";
+              enableParallelBuilding = true;
+            };
 
-          "2024" = pkgs.mkShell {
-            inputsFrom = [ packages."2024" ];
-            packages = with pkgs; [ zig_0_13 ];
-            shellHook = ''
-              export ZIG_GLOBAL_CACHE_DIR=$out/2024/.cache
-            '';
-          };
+            "2024" = pkgs.stdenvNoCC.mkDerivation {
+              name = "aoc2024";
+              src = ./2024;
+              nativeBuildInputs = [ mv.versions.zig."0.13.0".hook ];
+            };
 
-          "2025" = pkgs.mkShell {
-            inputsFrom = [ packages."2025" ];
-            packages = with pkgs; [ zig ];
-            shellHook = ''
-              export ZIG_GLOBAL_CACHE_DIR=$out/2025/.cache
-            '';
-          };
-        };
-
-        packages = {
-          "2022" = pkgs.buildGoModule {
-            name = "aoc2022";
-            version = "1.0.0";
-            src = ./2022;
-            vendorHash = null;
-          };
-
-          "2023" = pkgs.gcc12Stdenv.mkDerivation {
-            name = "aoc2023";
-            src = ./2023;
-
-            buildInputs = with pkgs; [ criterion ];
-
-            hardeningDisable = [
-              "format"
-              "fortify"
-            ];
-            env.PREFIX = "${placeholder "out"}";
-            enableParallelBuilding = true;
-          };
-
-          "2024" = pkgs.zigStdenv.mkDerivation {
-            name = "aoc2024";
-            src = ./2024;
-            nativeBuildInputs = with pkgs; [ zig_0_13.hook ];
-          };
-
-          "2025" = pkgs.zigStdenv.mkDerivation {
-            name = "aoc2025";
-            src = ./2025;
-            nativeBuildInputs = with pkgs; [ zig.hook ];
+            "2025" = pkgs.stdenvNoCC.mkDerivation {
+              name = "aoc2025";
+              src = ./2025;
+              nativeBuildInputs = [ mv.versions.zig."0.15.2".hook ];
+            };
           };
         };
-      }
-    );
+    };
 }
