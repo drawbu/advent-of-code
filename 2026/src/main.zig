@@ -1,6 +1,7 @@
 const std = @import("std");
 
 const days = @import("days");
+const mode = @import("options").mode;
 const utils = @import("utils.zig");
 
 pub fn main(init: std.process.Init) !u8 {
@@ -16,12 +17,22 @@ pub fn main(init: std.process.Init) !u8 {
     } else null;
 
     var found = false;
+    var total: std.Io.Duration = .zero;
     inline for (comptime std.meta.declarations(days)) |name| {
         const n = comptime std.fmt.parseInt(u8, name["day".len..], 10) catch unreachable;
         if (selected == null or selected == n) {
             found = true;
             const day = @field(days, name);
-            try stdout.print("{s}: {any}\n", .{ name, try utils.solve(allocator, day.solution, day.data) });
+            switch (mode) {
+                .run => try stdout.print("{s}: {any}\n", .{ name, try utils.solve(allocator, day.solution, day.data) }),
+                .bench => {
+                    const start: std.Io.Timestamp = .now(init.io, .awake);
+                    std.mem.doNotOptimizeAway(try utils.solve(allocator, day.solution, day.data));
+                    const elapsed = start.untilNow(init.io, .awake);
+                    total.nanoseconds += elapsed.nanoseconds;
+                    try stdout.print("{s}: {f}\n", .{ name, elapsed });
+                },
+            }
             try stdout.flush();
         }
     }
@@ -29,5 +40,9 @@ pub fn main(init: std.process.Init) !u8 {
         std.log.err("day {d} is not solved", .{n});
         return 1;
     };
+    if (mode == .bench and selected == null) {
+        try stdout.print("total: {f}\n", .{total});
+        try stdout.flush();
+    }
     return 0;
 }
