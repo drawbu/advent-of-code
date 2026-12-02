@@ -67,12 +67,11 @@ pub fn build(b: *std.Build) void {
                 },
             }),
         });
+        const install = b.addInstallArtifact(exe, .{});
+        b.getInstallStep().dependOn(&install.step);
         const run = b.addRunArtifact(exe);
         run.addPassthruArgs();
-        if (mode == .run) {
-            b.installArtifact(exe);
-            run.step.dependOn(b.getInstallStep());
-        }
+        run.step.dependOn(&install.step);
         b.step(@tagName(mode), switch (mode) {
             .run => "Solve every day, or the one passed after --",
             .bench => "Time every day, or the one passed after --",
