@@ -3,45 +3,32 @@ const utils = @import("utils.zig");
 
 pub const data = @embedFile("input/day02.txt");
 
-const Waypoint = enum {
-    red,
-    orange,
-    yellow,
-    green,
-    blue,
-    violet,
-
-    pub fn dist(self: Waypoint, to: Waypoint) usize {
-        return (@as(usize, @backingInt(to)) + 6 - 1 - @backingInt(self)) % 6 + 1;
-    }
-};
-
 pub fn solution(input: utils.Input) !utils.Solution {
     var sol = utils.Solution{ .part1 = 0, .part2 = 0 };
 
-    var state: Waypoint = .red;
-    var counts: std.EnumArray(Waypoint, usize) = .initFill(0);
+    var state: usize = 0;
+    var counts: [6]usize = @splat(0);
     for (input.lines[0]) |c| {
-        const waypoint: Waypoint = switch (c) {
-            'r' => .red,
-            'o' => .orange,
-            'y' => .yellow,
-            'g' => .green,
-            'b' => .blue,
-            'v' => .violet,
+        const waypoint: usize = switch (c) {
+            'r' => 0,
+            'o' => 1,
+            'y' => 2,
+            'g' => 3,
+            'b' => 4,
+            'v' => 5,
             else => unreachable,
         };
-        sol.part1 += state.dist(waypoint);
+        sol.part1 += (waypoint + 6 - 1 - state) % 6 + 1;
         state = waypoint;
-        counts.getPtr(waypoint).* += 1;
+        counts[waypoint] += 1;
     }
 
-    state = .red;
+    state = 0;
     for (0..6) |k| {
-        const waypoint: Waypoint = @fromBackingInt(@intCast((6 - k) % 6));
-        const count = counts.get(waypoint);
+        const waypoint = (6 - k) % 6;
+        const count = counts[waypoint];
         if (count == 0) continue;
-        sol.part2 += (count - 1) * 6 + state.dist(waypoint);
+        sol.part2 += (count - 1) * 6 + (waypoint + 6 - 1 - state) % 6 + 1;
         state = waypoint;
     }
 
