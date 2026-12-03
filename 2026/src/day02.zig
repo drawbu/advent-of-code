@@ -18,7 +18,7 @@ pub fn solution(input: utils.Input) !utils.Solution {
             'v' => 5,
             else => unreachable,
         };
-        sol.part1 += (waypoint + 6 - 1 - state) % 6 + 1;
+        sol.part1 += 6 - @mod(state + 6 - waypoint, 6);
         state = waypoint;
         counts[waypoint] += 1;
     }
@@ -28,20 +28,20 @@ pub fn solution(input: utils.Input) !utils.Solution {
         const waypoint = (6 - k) % 6;
         const count = counts[waypoint];
         if (count == 0) continue;
-        sol.part2 += (count - 1) * 6 + (waypoint + 6 - 1 - state) % 6 + 1;
+        sol.part2 += count * 6 - @mod(state + 6 - waypoint, 6);
         state = waypoint;
     }
 
     return sol;
 }
 
-test "test input 1 part 1" {
+test "test input part 1" {
     try std.testing.expectEqual(16, (try utils.solve(std.testing.allocator, solution, "obbvb")).part1);
     try std.testing.expectEqual(30, (try utils.solve(std.testing.allocator, solution, "vbgyor")).part1);
     try std.testing.expectEqual(35, (try utils.solve(std.testing.allocator, solution, "vvvvvv")).part1);
 }
 
-test "test input 1 part 2" {
+test "test input part 2" {
     try std.testing.expectEqual(32, (try utils.solve(std.testing.allocator, solution, "rybryb")).part2);
     try std.testing.expectEqual(33, (try utils.solve(std.testing.allocator, solution, "vrvbvg")).part2);
     try std.testing.expectEqual(55, (try utils.solve(std.testing.allocator, solution, "groovyyoyo")).part2);
