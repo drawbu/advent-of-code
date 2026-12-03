@@ -2,18 +2,14 @@
 //! and `solution`. The days are discovered here and gathered into a generated
 //! `days` module that `src/main.zig` iterates over.
 //!
-//!   zig build run [-- N]     solve every day, or day N
-//!   zig build bench [-- N]   time every day, or day N
-//!   zig build test           test every day
-//!   zig build new -Dday=N    create day N from src/.template.zig
-//!   -Dday=N                  restrict run, bench and test to day N
+//!   zig build run [-- [--bench] [N...]]   solve, or time, every day or days N
+//!   zig build test                        test every day
+//!   zig build new -Dday=N                 create day N from src/.template.zig
+//!   -Dday=N                               restrict run and test to day N
 
 const std = @import("std");
 
 const last_day = 12;
-
-/// What the executable prints for each day: its solution or its timing.
-pub const Mode = enum { run, bench };
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
@@ -48,35 +44,23 @@ pub fn build(b: *std.Build) void {
     }
     days.root_source_file = b.addWriteFiles().add("days.zig", days_zig.items);
 
-    for ([_]Mode{ .run, .bench }) |mode| {
-        const options = b.addOptions();
-        options.addOption(Mode, "mode", mode);
-        const exe = b.addExecutable(.{
-            .name = switch (mode) {
-                .run => "aoc2026",
-                .bench => "aoc2026-bench",
+    const exe = b.addExecutable(.{
+        .name = "aoc2026",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/main.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "days", .module = days },
+                .{ .name = "utils.zig", .module = utils },
             },
-            .root_module = b.createModule(.{
-                .root_source_file = b.path("src/main.zig"),
-                .target = target,
-                .optimize = optimize,
-                .imports = &.{
-                    .{ .name = "days", .module = days },
-                    .{ .name = "options", .module = options.createModule() },
-                    .{ .name = "utils.zig", .module = utils },
-                },
-            }),
-        });
-        const install = b.addInstallArtifact(exe, .{});
-        b.getInstallStep().dependOn(&install.step);
-        const run = b.addRunArtifact(exe);
-        run.addPassthruArgs();
-        run.step.dependOn(&install.step);
-        b.step(@tagName(mode), switch (mode) {
-            .run => "Solve every day, or the one passed after --",
-            .bench => "Time every day, or the one passed after --",
-        }).dependOn(&run.step);
-    }
+        }),
+    });
+    b.installArtifact(exe);
+    const run = b.addRunArtifact(exe);
+    run.addPassthruArgs();
+    run.step.dependOn(b.getInstallStep());
+    b.step("run", "Run with the arguments passed after --").dependOn(&run.step);
 
     const test_step = b.step("test", "Run the tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = utils })).step);
